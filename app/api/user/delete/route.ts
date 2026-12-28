@@ -1,13 +1,15 @@
-import { createAdminClient } from '@/lib/supabase/admin';
+import { getUserContext } from '@/lib/auth/getUser';
 import { apiError, apiSuccess } from '@/lib/security/apiResponse';
 
 export async function DELETE() {
   try {
-    const supabase = createAdminClient();
+    const { supabase, user } = await getUserContext();
+    if (!user) return apiError('AUTH_REQUIRED', 'Sign in to delete your data.', 401);
 
     await Promise.all([
-      supabase.from('documents').delete().not('id', 'is', null),
-      supabase.from('companion_messages').delete().not('id', 'is', null),
+      supabase.from('documents').delete().eq('user_id', user.id),
+      supabase.from('companion_messages').delete().eq('user_id', user.id),
+      supabase.from('settings').delete().eq('user_id', user.id),
     ]);
 
     return apiSuccess({ deleted: true });

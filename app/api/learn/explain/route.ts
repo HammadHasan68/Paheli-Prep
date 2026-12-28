@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { getUserContext } from '@/lib/auth/getUser';
 import { apiError } from '@/lib/security/apiResponse';
 import { checkRateLimit } from '@/lib/security/rateLimit';
 import {
@@ -14,7 +14,9 @@ const WINDOW_SECONDS = 600;
 
 export async function POST(request: NextRequest) {
   try {
-    const rate = await checkRateLimit('global', 'ai_learn', AI_LIMIT_PER_10_MIN, WINDOW_SECONDS);
+    const { supabase, user } = await getUserContext();
+    if (!user) return apiError('AUTH_REQUIRED', 'Sign in to use Learn mode.', 401);
+    const rate = await checkRateLimit(user.id, 'ai_learn', AI_LIMIT_PER_10_MIN, WINDOW_SECONDS);
     if (!rate.allowed) {
       return apiError('RATE_LIMITED', 'Too many requests. Please wait a moment.', 429, {
         'Retry-After': String(rate.retryAfterSeconds),
@@ -28,12 +30,11 @@ export async function POST(request: NextRequest) {
     }
 
     const { conceptId, mode, language } = parsed.data;
-    const supabase = createAdminClient();
-
     const { data: concept } = await supabase
       .from('concepts')
       .select('id, title, summary, key_points, source_snippet')
       .eq('id', conceptId)
+      .eq('user_id', user.id)
       .maybeSingle();
 
     if (!concept) {
@@ -77,6 +78,7 @@ export async function POST(request: NextRequest) {
       async (fullText) => {
         await supabase.from('explanations').upsert(
           {
+            user_id: user.id,
             concept_id: conceptId,
             mode,
             language,

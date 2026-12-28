@@ -1,13 +1,16 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { BookOpen, FileText, ArrowRight } from 'lucide-react';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { getUserContext } from '@/lib/auth/getUser';
 import { DeleteDocumentButton } from '@/features/study/DeleteDocumentButton';
 
 export default async function StudyIndexPage() {
-  const supabase = createAdminClient();
+  const { supabase, user } = await getUserContext();
+  if (!user) redirect('/auth?next=/study');
   const { data: documents } = await supabase
         .from('documents')
         .select('id, title, status, page_count, created_at')
+        .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(30);
 

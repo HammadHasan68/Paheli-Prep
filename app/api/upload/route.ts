@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { getUserContext } from '@/lib/auth/getUser';
 import { apiError, apiSuccess } from '@/lib/security/apiResponse';
 import { checkRateLimit } from '@/lib/security/rateLimit';
 import {
@@ -18,8 +18,10 @@ const UPLOAD_WINDOW_SECONDS = 600;
 
 export async function POST(request: NextRequest) {
   try {
+    const { supabase, user } = await getUserContext();
+    if (!user) return apiError('AUTH_REQUIRED', 'Sign in to upload notes.', 401);
     const rate = await checkRateLimit(
-      'global',
+      user.id,
       'upload',
       UPLOAD_LIMIT_PER_10_MIN,
       UPLOAD_WINDOW_SECONDS
@@ -86,11 +88,10 @@ export async function POST(request: NextRequest) {
     }
 
     const textHash = hashContent(text);
-    const supabase = createAdminClient();
-
     const { data: cachedDoc } = await supabase
       .from('documents')
       .select('id, status')
+      .eq('user_id', user.id)
       .eq('text_hash', textHash)
       .eq('status', 'ready')
       .maybeSingle();
@@ -109,6 +110,7 @@ export async function POST(request: NextRequest) {
     const { data: doc, error: docError } = await supabase
       .from('documents')
       .insert({
+        user_id: user.id,
         title,
         text_hash: textHash,
         status: 'processing',
@@ -125,6 +127,7 @@ export async function POST(request: NextRequest) {
     const { data: job, error: jobError } = await supabase
       .from('jobs')
       .insert({
+        user_id: user.id,
         document_id: doc.id,
         status: 'chunking',
         progress: 50,
@@ -139,6 +142,7 @@ export async function POST(request: NextRequest) {
 
     try {
       await extractAndSaveConcepts({
+        userId: user.id,
         documentId: doc.id,
         jobId: job.id,
         text,

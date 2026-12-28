@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { ArrowLeft, Sparkles, Zap } from 'lucide-react';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { getUserContext } from '@/lib/auth/getUser';
 import { ChallengeWorkspace } from '@/features/puzzles/ChallengeWorkspace';
 
 export default async function ConceptChallengePage({
@@ -10,13 +10,15 @@ export default async function ConceptChallengePage({
   params: Promise<{ documentId: string; conceptId: string }>;
 }) {
   const { documentId, conceptId } = await params;
-  const supabase = createAdminClient();
+  const { supabase, user } = await getUserContext();
+  if (!user) redirect('/auth');
 
   const { data: concept } = await supabase
     .from('concepts')
     .select('id, title')
     .eq('id', conceptId)
     .eq('document_id', documentId)
+    .eq('user_id', user.id)
     .maybeSingle();
 
   if (!concept) {

@@ -1,12 +1,15 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { BarChart3, CheckCircle2, Clock } from 'lucide-react';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { getUserContext } from '@/lib/auth/getUser';
 
 export default async function ProgressPage() {
-  const supabase = createAdminClient();
+  const { supabase, user } = await getUserContext();
+  if (!user) redirect('/auth?next=/progress');
   const { data: masteryRows } = await supabase
         .from('mastery')
         .select('concept_id, score, streak, next_review_at')
+        .eq('user_id', user.id)
         .order('next_review_at', { ascending: true })
         .limit(50);
 

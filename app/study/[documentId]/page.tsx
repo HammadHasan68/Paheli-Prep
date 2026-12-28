@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { ArrowLeft, BookOpen, Layers } from 'lucide-react';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { getUserContext } from '@/lib/auth/getUser';
 
 export default async function DocumentOverviewPage({
   params,
@@ -9,12 +9,14 @@ export default async function DocumentOverviewPage({
   params: Promise<{ documentId: string }>;
 }) {
   const { documentId } = await params;
-  const supabase = createAdminClient();
+  const { supabase, user } = await getUserContext();
+  if (!user) redirect('/auth');
 
   const { data: doc } = await supabase
     .from('documents')
     .select('id, title, status, page_count')
     .eq('id', documentId)
+    .eq('user_id', user.id)
     .maybeSingle();
 
   if (!doc) {
@@ -25,12 +27,14 @@ export default async function DocumentOverviewPage({
     .from('topics')
     .select('id, name, sort_order')
     .eq('document_id', documentId)
+    .eq('user_id', user.id)
     .order('sort_order', { ascending: true });
 
   const { data: concepts } = await supabase
     .from('concepts')
     .select('id, topic_id, title, summary, key_points, difficulty, sort_order')
     .eq('document_id', documentId)
+    .eq('user_id', user.id)
     .order('sort_order', { ascending: true });
 
   const topicList = topics ?? [];

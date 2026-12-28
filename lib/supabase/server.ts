@@ -17,7 +17,7 @@ export async function createClient() {
             cookieStore.set(name, value, options)
           );
         } catch {
-          // Called from a Server Component; middleware or route handlers handle cookie writes.
+          // Server Components cannot write cookies; proxy.ts refreshes those sessions.
         }
       },
     },
