@@ -14,5 +14,11 @@ export async function GET(request: NextRequest) {
     if (!error) return NextResponse.redirect(new URL(nextPath, request.url));
   }
 
-  return NextResponse.redirect(new URL('/auth?error=google_sign_in', request.url));
+  const errorDescription = request.nextUrl.searchParams.get('error_description');
+  const redirectUrl = new URL('/auth', request.url);
+  redirectUrl.searchParams.set('error', 'auth_callback');
+  if (errorDescription) {
+    redirectUrl.searchParams.set('error_description', errorDescription);
+  }
+  return NextResponse.redirect(redirectUrl);
 }

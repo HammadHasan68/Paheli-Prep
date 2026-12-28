@@ -1,9 +1,11 @@
 'use client';
 
 import * as React from 'react';
+import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 
 export function AuthPanel() {
+  const router = useRouter();
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [currentEmail, setCurrentEmail] = React.useState<string | null>(null);
@@ -12,8 +14,9 @@ export function AuthPanel() {
   const [error, setError] = React.useState('');
 
   React.useEffect(() => {
-    if (new URLSearchParams(window.location.search).has('error')) {
-      setError('Google sign-in could not be completed. Please try again.');
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('error')) {
+      setError(params.get('error_description') || 'Sign-in could not be completed. Please try again.');
     }
     const supabase = createClient();
     void supabase.auth.getUser().then(({ data }) => setCurrentEmail(data.user?.email ?? null));
@@ -27,10 +30,17 @@ export function AuthPanel() {
     setBusy(true);
     setError('');
     setMessage('');
+    const trimmedEmail = email.trim();
     const supabase = createClient();
     const result = mode === 'signin'
-      ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({ email, password });
+      ? await supabase.auth.signInWithPassword({ email: trimmedEmail, password })
+      : await supabase.auth.signUp({
+          email: trimmedEmail,
+          password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=/`,
+          },
+        });
     setBusy(false);
     if (result.error) {
       setError(result.error.message);
@@ -39,8 +49,9 @@ export function AuthPanel() {
     if (mode === 'signup' && 'session' in result.data && !result.data.session) {
       setMessage('Check your email to confirm your account, then sign in.');
     } else {
-      setCurrentEmail(result.data.user?.email ?? email);
+      setCurrentEmail(result.data.user?.email ?? trimmedEmail);
       setMessage(mode === 'signup' ? 'Account created and signed in.' : 'Signed in successfully.');
+      router.refresh();
     }
   }
 
@@ -50,6 +61,7 @@ export function AuthPanel() {
     else {
       setCurrentEmail(null);
       setMessage('Signed out successfully.');
+      router.refresh();
     }
   }
 
@@ -82,7 +94,15 @@ export function AuthPanel() {
           <button type="button" onClick={() => void signOut()} className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted">Sign out</button>
         </div>
       ) : (
-        <form className="space-y-3" onSubmit={(event) => event.preventDefault()}>
+        <form
+          className="space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!busy && email.trim() && password.length >= 6) {
+              void submit('signin');
+            }
+          }}
+        >
           <button type="button" disabled={busy} onClick={() => void signInWithGoogle()} className="flex w-full items-center justify-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm font-semibold hover:bg-muted disabled:opacity-50">
             <span aria-hidden="true" className="text-lg font-bold text-[#4285F4]">G</span>
             Continue with Google
@@ -95,8 +115,8 @@ export function AuthPanel() {
             <input type="password" autoComplete="current-password" minLength={6} required value={password} onChange={(event) => setPassword(event.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2" />
           </label>
           <div className="flex flex-wrap gap-3 pt-2">
-            <button type="button" disabled={busy || !email || password.length < 6} onClick={() => void submit('signin')} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">Sign in</button>
-            <button type="button" disabled={busy || !email || password.length < 6} onClick={() => void submit('signup')} className="rounded-lg border border-border px-4 py-2 text-sm font-semibold disabled:opacity-50">Create account</button>
+            <button type="submit" disabled={busy || !email.trim() || password.length < 6} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">Sign in</button>
+            <button type="button" disabled={busy || !email.trim() || password.length < 6} onClick={() => void submit('signup')} className="rounded-lg border border-border px-4 py-2 text-sm font-semibold disabled:opacity-50">Create account</button>
           </div>
         </form>
       )}
