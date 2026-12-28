@@ -65,21 +65,6 @@ export function AuthPanel() {
     }
   }
 
-  async function signInWithGoogle() {
-    setBusy(true);
-    setError('');
-    const { error: oauthError } = await createClient().auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=/`,
-      },
-    });
-    if (oauthError) {
-      setBusy(false);
-      setError(oauthError.message);
-    }
-  }
-
   return (
     <section className="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm">
       <div>
@@ -103,11 +88,6 @@ export function AuthPanel() {
             }
           }}
         >
-          <button type="button" disabled={busy} onClick={() => void signInWithGoogle()} className="flex w-full items-center justify-center gap-3 rounded-lg border border-border bg-background px-4 py-3 text-sm font-semibold hover:bg-muted disabled:opacity-50">
-            <span aria-hidden="true" className="text-lg font-bold text-[#4285F4]">G</span>
-            Continue with Google
-          </button>
-          <div className="flex items-center gap-3 py-1 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or use email<span className="h-px flex-1 bg-border" /></div>
           <label className="block space-y-1 text-sm font-medium">Email
             <input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2" />
           </label>

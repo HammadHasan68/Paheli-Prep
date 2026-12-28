@@ -50,6 +50,10 @@ export function PuzzleView({ conceptId, onAttempted, onPuzzleLoaded }: PuzzleVie
   } | null>(null);
 
   const startTimeRef = React.useRef<number>(0);
+  const onPuzzleLoadedRef = React.useRef(onPuzzleLoaded);
+  React.useEffect(() => {
+    onPuzzleLoadedRef.current = onPuzzleLoaded;
+  }, [onPuzzleLoaded]);
 
   const loadPuzzle = React.useCallback(async () => {
     setIsLoading(true);
@@ -77,16 +81,22 @@ export function PuzzleView({ conceptId, onAttempted, onPuzzleLoaded }: PuzzleVie
       setPuzzle(json.data);
       setOrderedItems(json.data.payload.items ?? []);
       startTimeRef.current = Date.now();
-      onPuzzleLoaded?.(json.data.puzzleId);
+      onPuzzleLoadedRef.current?.(json.data.puzzleId);
     } catch {
       setError('Network error while loading puzzle.');
     } finally {
       setIsLoading(false);
     }
-  }, [conceptId, onPuzzleLoaded]);
+  }, [conceptId]);
 
   React.useEffect(() => {
     const controller = new AbortController();
+    setIsLoading(true);
+    setError(null);
+    setResult(null);
+    setSelectedOption('');
+    setBlankInput('');
+    setMatchMap({});
     fetch('/api/puzzles/generate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
