@@ -11,13 +11,15 @@ export function AuthPanel() {
   const [currentEmail, setCurrentEmail] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [message, setMessage] = React.useState('');
-  const [error, setError] = React.useState('');
+  const [error, setError] = React.useState(() => {
+    if (typeof window === 'undefined') return '';
+    const params = new URLSearchParams(window.location.search);
+    return params.has('error')
+      ? params.get('error_description') || 'Sign-in could not be completed. Please try again.'
+      : '';
+  });
 
   React.useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.has('error')) {
-      setError(params.get('error_description') || 'Sign-in could not be completed. Please try again.');
-    }
     const supabase = createClient();
     void supabase.auth.getUser().then(({ data }) => setCurrentEmail(data.user?.email ?? null));
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {

@@ -95,3 +95,37 @@ npm run format:check # Check formatting with Prettier
 PaheliPrep uses Supabase email/password accounts and Row Level Security to keep study data scoped to each signed-in user. Uploads and selected concept context are sent to the configured AI provider for concept extraction, explanations, puzzles, or companion responses. Review that provider’s data handling terms before using sensitive material.
 
 Puzzle answer keys are stored separately from puzzle content and are not returned by the puzzle-generation API. The service role key must be valid and have the permissions granted by the Supabase migration. AI provider rate limits can affect explanations and puzzle generation; when puzzle generation is rate limited or returns unusable data, the app attempts a simpler notes-based multiple-choice puzzle.
+
+
+## Architecture
+
+PaheliPrep is a Next.js application hosted on Vercel. It uses Supabase for authentication and data, and OpenRouter for all AI features.
+
+```mermaid
+flowchart LR
+  A[Browser] --> B[Next.js app on Vercel]
+  B --> C[(Supabase: Auth, Postgres, Realtime)]
+  B --> D[OpenRouter API]
+```
+
+### How a request flows
+
+1. The user signs in through Supabase Auth (email/password).
+2. The user uploads or pastes notes. The server checks the file type, size and text length.
+3. The server sends the note text to the AI provider through OpenRouter to extract topics and concepts. Results are saved in Supabase Postgres, and upload progress is shown live through Supabase Realtime.
+4. In Learn mode, the server generates explanations in Intuitive, Deep Dive or Analogy style.
+5. In Challenge mode, the server generates a puzzle and stores its answer key in a separate private table. The browser never receives the answer. Answers are graded on the server, and the result updates the user's mastery data.
+6. The Study Companion chatbot sends the user's question, the current concept, the active puzzle, and the last attempt to OpenRouter, so its replies match what the user is working on.
+
+### Data and security
+
+- Row Level Security in Supabase makes sure each user can only read and change their own data.
+- The service role key is used only on the server for rate limits and private answer keys.
+- If the AI provider is unavailable or rate limited, the app falls back to a simpler multiple-choice puzzle and a local context-aware companion response.
+
+## Deployment
+
+- **Application:** Vercel, connected to this GitHub repository.
+- **Database and authentication:** Supabase, with the SQL files in `supabase/migrations/` applied in order.
+- **Environment variables set on Vercel:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `AI_PROVIDER=openrouter`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`.
+- **Live URL:** https://paheli-prep.vercel.app/

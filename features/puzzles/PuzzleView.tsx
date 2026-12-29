@@ -91,12 +91,6 @@ export function PuzzleView({ conceptId, onAttempted, onPuzzleLoaded }: PuzzleVie
 
   React.useEffect(() => {
     const controller = new AbortController();
-    setIsLoading(true);
-    setError(null);
-    setResult(null);
-    setSelectedOption('');
-    setBlankInput('');
-    setMatchMap({});
     fetch('/api/puzzles/generate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -114,6 +108,11 @@ export function PuzzleView({ conceptId, onAttempted, onPuzzleLoaded }: PuzzleVie
           setIsLoading(false);
           return;
         }
+        setError(null);
+        setResult(null);
+        setSelectedOption('');
+        setBlankInput('');
+        setMatchMap({});
         setPuzzle(json.data);
         setOrderedItems(json.data.payload.items ?? []);
         startTimeRef.current = Date.now();
