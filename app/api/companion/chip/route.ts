@@ -43,14 +43,14 @@ export async function POST(request: NextRequest) {
     if (puzzleId) {
       const { data: puzzle } = await supabase
         .from('puzzles')
-        .select('id, type, difficulty, payload, solution, explanation')
+        .select('id, type, level, payload')
         .eq('id', puzzleId)
         .eq('user_id', user.id)
         .maybeSingle();
       if (!puzzle) {
         return apiError('NOT_FOUND', 'Puzzle not found.', 404);
       }
-      context += `\n\nCurrent Puzzle (${puzzle.type}, level ${puzzle.difficulty}):\n${JSON.stringify(puzzle.payload)}\nCorrect Answer: ${JSON.stringify(puzzle.solution)}\nExplanation: ${puzzle.explanation}`;
+      context += `\n\nCurrent Puzzle (${puzzle.type}, level ${puzzle.level}):\n${JSON.stringify(puzzle.payload)}`;
     }
 
     const userPrompt = [
