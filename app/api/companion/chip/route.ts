@@ -61,18 +61,29 @@ export async function POST(request: NextRequest) {
       .filter(Boolean)
       .join('\n');
 
-    const stream = await streamAIText(
-      buildCompanionSystemPrompt({ chipId, hintStep }),
-      userPrompt
-    );
-
-    const reader = stream.getReader();
-    const decoder = new TextDecoder();
     let reply = '';
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      reply += decoder.decode(value, { stream: true });
+    try {
+      const stream = await streamAIText(
+        buildCompanionSystemPrompt({ chipId, hintStep }),
+        userPrompt
+      );
+
+      const reader = stream.getReader();
+      const decoder = new TextDecoder();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        reply += decoder.decode(value, { stream: true });
+      }
+    } catch {
+      const firstLine = context.split('\n')[0] ?? 'this concept';
+      if (chipId === 'hint') {
+        reply = `Hint ${hintStep}/3: Focus on ${firstLine}. Read the puzzle prompt carefully and eliminate options or steps that contradict the core rule.`;
+      } else if (chipId === 'why_wrong') {
+        reply = `Your previous attempt${userAttempt ? ` (${userAttempt})` : ''} didn't match the expected rule for ${firstLine}. Double-check the order or exact wording in the prompt.`;
+      } else {
+        reply = `AI provider is currently rate-limited, but here's a quick guide: ${firstLine}. Review the puzzle prompt and test your understanding step by step.`;
+      }
     }
 
     if (conversationScopeId) await supabase.from('companion_messages').insert({
