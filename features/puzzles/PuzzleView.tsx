@@ -117,7 +117,7 @@ export function PuzzleView({ conceptId, onAttempted, onPuzzleLoaded }: PuzzleVie
         setPuzzle(json.data);
         setOrderedItems(json.data.payload.items ?? []);
         startTimeRef.current = Date.now();
-        onPuzzleLoaded?.(json.data.puzzleId);
+        onPuzzleLoadedRef.current?.(json.data.puzzleId);
         setIsLoading(false);
       })
       .catch((err) => {
@@ -127,7 +127,7 @@ export function PuzzleView({ conceptId, onAttempted, onPuzzleLoaded }: PuzzleVie
       });
 
     return () => controller.abort();
-  }, [conceptId, onPuzzleLoaded]);
+  }, [conceptId]);
 
   function moveStep(index: number, direction: -1 | 1) {
     const target = index + direction;
